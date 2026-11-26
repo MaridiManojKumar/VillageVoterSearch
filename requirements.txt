@@ -1,0 +1,6 @@
+﻿Flask
+PyMuPDF
+rapidfuzz
+indic-transliteration
+tqdm
+openpyxl

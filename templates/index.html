@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="te"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polavaram Voter Search</title>
+<style>
+ body{font-family:system-ui,"Nirmala UI",sans-serif;max-width:760px;margin:0 auto;padding:12px;background:#f5f6f8}
+ form{display:flex;gap:6px;flex-wrap:wrap}
+ input[name=q]{flex:1 1 220px;padding:12px;font-size:17px;border:1px solid #aaa;border-radius:8px}
+ select,button{padding:12px;font-size:16px;border-radius:8px;border:1px solid #aaa}
+ button{background:#1a5fb4;color:#fff;border:0}
+ .card{background:#fff;border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+ .card h3{margin:0 0 6px;font-size:20px} .m{color:#444;font-size:15px;line-height:1.6}
+ .tag{display:inline-block;background:#e8eefc;border-radius:6px;padding:1px 8px;margin-right:4px;font-size:13px}
+ .warn{background:#fff1d6} a{color:#1a5fb4}
+</style></head><body>
+<h2>పోలవరం ఓటర్ల శోధన · Voter Search</h2>
+<form>
+ <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No / Voter ID" autofocus>
+ <select name="ward"><option value="">All wards</option>
+  {% for w in range(1,13) %}<option value="{{w}}" {{'selected' if ward==w|string}}>Ward {{w}}</option>{% endfor %}
+ </select><button>Search</button>
+</form>
+<p>{{ title or 'Results' }}: <b>{{ results|length }}</b>
+ {% if results %}· <a href="/export?q={{q|urlencode}}&ward={{ward}}">Excel</a>{% endif %}</p>
+{% for v in results %}
+<div class="card {{ 'warn' if v['flags'] }}">
+ <h3>{{ v['name_telugu'] }}</h3>
+ <div class="m">
+  <span class="tag">{{ v['gender'] }} · {{ v['age'] }}</span>
+  <span class="tag">Ward {{ v['ward'] }}</span><span class="tag">Serial {{ v['serial'] }}</span><br>
+  {{ 'భర్త' if v['relation_type']=='Husband' else 'తల్లి' if v['relation_type']=='Mother' else 'తండ్రి' }}:
+  {{ v['relative_name'] or '—' }}<br>
+  ఇంటి సంఖ్య: <a href="/house/{{ v['ward'] }}/{{ v['house_number'] }}">{{ v['house_number'] }}</a>
+  &nbsp;|&nbsp; ID: <b>{{ v['epic_number'] }}</b><br>
+  <a href="/page/{{ v['page_number'] }}.png" target="_blank">View original page {{ v['page_number'] }}</a>
+  {% if v['flags'] %}<br>⚠ check: {{ v['flags'] }}{% endif %}
+ </div></div>
+{% endfor %}
+</body></html>
