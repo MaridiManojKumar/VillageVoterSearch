@@ -12,18 +12,23 @@ from textutil import tel_key, skeleton
 # --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
-DB = BASE_DIR / "database" / "voters.db"
+DATABASE_DIR = BASE_DIR / "database"
+DB = DATABASE_DIR / "voters.db"
 
 EPIC = re.compile(r"^[A-Za-z]{3}\d{7}$")
 
 
 def conn():
     """
-    Create a database connection.
-    Uses an absolute path so it works on Windows and Render.
+    Connect to the SQLite database using an absolute path.
     """
 
-    if not DB.exists():
+    if not DATABASE_DIR.exists():
+        raise FileNotFoundError(
+            f"Database folder not found: {DATABASE_DIR}"
+        )
+
+    if not DB.is_file():
         raise FileNotFoundError(
             f"Database file not found: {DB}"
         )
@@ -50,11 +55,10 @@ def search(q, ward=None, limit=100):
     try:
         cursor = connection.cursor()
 
-        # Ward filter
         ward_condition = ""
         args = []
 
-        if ward:
+        if ward is not None and ward != "":
             try:
                 ward = int(ward)
             except (ValueError, TypeError):
@@ -63,9 +67,7 @@ def search(q, ward=None, limit=100):
             ward_condition = " AND ward=?"
             args = [ward]
 
-        # --------------------------------------------------
-        # 1. EXACT EPIC NUMBER SEARCH
-        # --------------------------------------------------
+        # 1. EXACT EPIC SEARCH
 
         if EPIC.fullmatch(q):
 
@@ -78,9 +80,7 @@ def search(q, ward=None, limit=100):
             if rows:
                 return rows
 
-        # --------------------------------------------------
         # 2. EXACT HOUSE NUMBER SEARCH
-        # --------------------------------------------------
 
         if (
             re.fullmatch(r"[\d/\-A-Za-z]{1,10}", q)
@@ -94,17 +94,14 @@ def search(q, ward=None, limit=100):
                 WHERE house_number=?
                 """
                 + ward_condition
-                + " ORDER BY serial",
-
-                [q] + args
+                + " ORDER BY serial LIMIT ?",
+                [q] + args + [limit]
             ).fetchall()
 
             if rows:
                 return rows
 
-        # --------------------------------------------------
         # 3. TELUGU NAME SEARCH
-        # --------------------------------------------------
 
         if re.search(r"[\u0C00-\u0C7F]", q):
 
@@ -121,13 +118,10 @@ def search(q, ward=None, limit=100):
                 ORDER BY (name_key LIKE ?) DESC, serial
                 LIMIT ?
                 """,
-
                 [
                     f"%{k}%",
                     f"%{k}%"
-                ]
-                + args
-                + [
+                ] + args + [
                     f"{k}%",
                     limit
                 ]
@@ -135,9 +129,7 @@ def search(q, ward=None, limit=100):
 
             return rows
 
-        # --------------------------------------------------
         # 4. ENGLISH / PHONETIC SEARCH
-        # --------------------------------------------------
 
         words = [
             skeleton(word)
@@ -160,10 +152,7 @@ def search(q, ward=None, limit=100):
         params = [
             pattern
             for word in words
-            for pattern in (
-                f"%{word}%",
-                f"%{word}%"
-            )
+            for pattern in (f"%{word}%", f"%{word}%")
         ]
 
         first_name_conditions = " AND ".join(
@@ -182,7 +171,6 @@ def search(q, ward=None, limit=100):
             ORDER BY ({first_name_conditions}) DESC, serial
             LIMIT ?
             """,
-
             params
             + args
             + [f"%{word}%" for word in words]
@@ -192,9 +180,7 @@ def search(q, ward=None, limit=100):
         if rows:
             return rows
 
-        # --------------------------------------------------
         # 5. FUZZY SEARCH FALLBACK
-        # --------------------------------------------------
 
         output = []
 
@@ -213,24 +199,19 @@ def search(q, ward=None, limit=100):
 
             scores = [
                 fuzz.partial_ratio(word, haystack)
-                if len(word) >= 4
-                else 0
+                if len(word) >= 4 else 0
                 for word in words
             ]
 
             if scores and min(scores) >= 88:
-
-                output.append(
-                    (sum(scores), row)
-                )
+                output.append((sum(scores), row))
 
         output.sort(
             key=lambda item: -item[0]
         )
 
         return [
-            row
-            for score, row in output[:limit]
+            row for score, row in output[:limit]
         ]
 
     finally:
@@ -253,7 +234,6 @@ def household(house, ward):
             WHERE house_number=? AND ward=?
             ORDER BY serial
             """,
-
             [house, ward]
         ).fetchall()
 

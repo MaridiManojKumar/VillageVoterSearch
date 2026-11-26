@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Polavaram Voter Search</title>
   <style>
-    /* Modern page background */
     body {
       font-family: system-ui, -apple-system, "Segoe UI", "Nirmala UI", sans-serif;
       max-width: 760px;
@@ -19,7 +18,6 @@
       box-sizing: border-box;
     }
 
-    /* Heading */
     h2 {
       margin: 12px 0 20px;
       color: #12346b;
@@ -28,7 +26,11 @@
       letter-spacing: -0.5px;
     }
 
-    /* Search area */
+    h2 a {
+      color: inherit;
+      text-decoration: none;
+    }
+
     form {
       display: flex;
       gap: 10px;
@@ -41,7 +43,6 @@
       backdrop-filter: blur(12px);
     }
 
-    /* Search input */
     input[name=q] {
       flex: 1 1 220px;
       min-width: 0;
@@ -60,7 +61,6 @@
       box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
     }
 
-    /* Dropdown */
     select {
       padding: 12px 14px;
       font-size: 15px;
@@ -71,7 +71,6 @@
       outline: none;
     }
 
-    /* Search button */
     button {
       padding: 12px 22px;
       font-size: 15px;
@@ -90,7 +89,25 @@
       transform: translateY(-1px);
     }
 
-    /* Result summary */
+    .clear-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 16px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #475569;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .clear-link:hover {
+      background: #f1f5f9;
+      text-decoration: none;
+    }
+
     .summary {
       margin: 20px 4px 14px;
       font-size: 15px;
@@ -102,7 +119,6 @@
       font-size: 18px;
     }
 
-    /* Voter cards */
     .card {
       background: rgba(255, 255, 255, 0.96);
       border: 1px solid #e2e8f0;
@@ -119,7 +135,6 @@
       transform: translateY(-2px);
     }
 
-    /* Voter name */
     .card h3 {
       margin: 0 0 12px;
       font-size: 20px;
@@ -127,7 +142,6 @@
       font-weight: 700;
     }
 
-    /* Voter information */
     .m {
       color: #475569;
       font-size: 15px;
@@ -135,7 +149,6 @@
       overflow-wrap: anywhere;
     }
 
-    /* Information tags */
     .tag {
       display: inline-block;
       background: #eff6ff;
@@ -148,14 +161,12 @@
       font-weight: 600;
     }
 
-    /* Records needing verification */
     .warn {
       background: #fffbeb;
       border: 1px solid #fcd34d;
       border-left: 4px solid #f59e0b;
     }
 
-    /* Links */
     a {
       color: #2563eb;
       text-decoration: none;
@@ -167,22 +178,20 @@
       text-decoration: underline;
     }
 
-    /* Mobile responsive design */
     @media (max-width: 480px) {
       body { padding: 14px 11px; }
       h2 { font-size: 21px; }
       form { padding: 12px; gap: 9px; }
       input[name=q] { flex-basis: 100%; }
-      select { flex: 1; }
-      button { flex: 1; }
+      select, button, .clear-link { flex: 1; }
       .card { padding: 14px; }
     }
   </style>
 </head>
 <body>
-  <h2>పోలవరం ఓటర్ల శోధన · Voter Search</h2>
+  <h2><a href="/">పోలవరం ఓటర్ల శోధన · Voter Search</a></h2>
 
-  <form>
+  <form action="/" method="get">
     <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No / Voter ID" autofocus>
     <select name="ward">
       <option value="">All wards</option>
@@ -190,7 +199,10 @@
         <option value="{{w}}" {{ 'selected' if ward == w|string }}>Ward {{w}}</option>
       {% endfor %}
     </select>
-    <button>Search</button>
+    <button type="submit">Search</button>
+    {% if q or ward %}
+      <a href="/" class="clear-link">Clear</a>
+    {% endif %}
   </form>
 
   <p class="summary">
@@ -212,5 +224,12 @@
       </div>
     </div>
   {% endfor %}
+
+  <script>
+    // Reset URL to "/" after rendering results so refreshing returns to a clean front page
+    if (window.location.search || window.location.pathname.startsWith('/house/')) {
+      window.history.replaceState({}, document.title, '/');
+    }
+  </script>
 </body>
 </html>
