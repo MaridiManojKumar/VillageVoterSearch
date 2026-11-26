@@ -1,39 +1,216 @@
 <!DOCTYPE html>
-<html lang="te"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Polavaram Voter Search</title>
-<style>
- body{font-family:system-ui,"Nirmala UI",sans-serif;max-width:760px;margin:0 auto;padding:12px;background:#f5f6f8}
- form{display:flex;gap:6px;flex-wrap:wrap}
- input[name=q]{flex:1 1 220px;padding:12px;font-size:17px;border:1px solid #aaa;border-radius:8px}
- select,button{padding:12px;font-size:16px;border-radius:8px;border:1px solid #aaa}
- button{background:#1a5fb4;color:#fff;border:0}
- .card{background:#fff;border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
- .card h3{margin:0 0 6px;font-size:20px} .m{color:#444;font-size:15px;line-height:1.6}
- .tag{display:inline-block;background:#e8eefc;border-radius:6px;padding:1px 8px;margin-right:4px;font-size:13px}
- .warn{background:#fff1d6} a{color:#1a5fb4}
-</style></head><body>
-<h2>పోలవరం ఓటర్ల శోధన · Voter Search</h2>
-<form>
- <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No / Voter ID" autofocus>
- <select name="ward"><option value="">All wards</option>
-  {% for w in range(1,13) %}<option value="{{w}}" {{'selected' if ward==w|string}}>Ward {{w}}</option>{% endfor %}
- </select><button>Search</button>
-</form>
-<p>{{ title or 'Results' }}: <b>{{ results|length }}</b>
- {% if results %}· <a href="/export?q={{q|urlencode}}&ward={{ward}}">Excel</a>{% endif %}</p>
-{% for v in results %}
-<div class="card {{ 'warn' if v['flags'] }}">
- <h3>{{ v['name_telugu'] }}</h3>
- <div class="m">
-  <span class="tag">{{ v['gender'] }} · {{ v['age'] }}</span>
-  <span class="tag">Ward {{ v['ward'] }}</span><span class="tag">Serial {{ v['serial'] }}</span><br>
-  {{ 'భర్త' if v['relation_type']=='Husband' else 'తల్లి' if v['relation_type']=='Mother' else 'తండ్రి' }}:
-  {{ v['relative_name'] or '—' }}<br>
-  ఇంటి సంఖ్య: <a href="/house/{{ v['ward'] }}/{{ v['house_number'] }}">{{ v['house_number'] }}</a>
-  &nbsp;|&nbsp; ID: <b>{{ v['epic_number'] }}</b><br>
-  <a href="/page/{{ v['page_number'] }}.png" target="_blank">View original page {{ v['page_number'] }}</a>
-  {% if v['flags'] %}<br>⚠ check: {{ v['flags'] }}{% endif %}
- </div></div>
-{% endfor %}
-</body></html>
+<html lang="te">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polavaram Voter Search</title>
+  <style>
+    /* Modern page background */
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", "Nirmala UI", sans-serif;
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 20px 16px;
+      color: #1e293b;
+      background:
+        radial-gradient(circle at top left, #bfdbfe 0%, transparent 40%),
+        linear-gradient(135deg, #eff6ff 0%, #f8fafc 50%, #e0f2fe 100%);
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+
+    /* Heading */
+    h2 {
+      margin: 12px 0 20px;
+      color: #12346b;
+      font-size: 25px;
+      font-weight: 750;
+      letter-spacing: -0.5px;
+    }
+
+    /* Search area */
+    form {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 16px;
+      border-radius: 16px;
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 8px 25px rgba(30, 64, 175, 0.08);
+      backdrop-filter: blur(12px);
+    }
+
+    /* Search input */
+    input[name=q] {
+      flex: 1 1 220px;
+      min-width: 0;
+      padding: 13px 14px;
+      font-size: 16px;
+      border: 1px solid #dbeafe;
+      border-radius: 10px;
+      background: #f8fafc;
+      outline: none;
+      transition: 0.2s;
+    }
+
+    input[name=q]:focus {
+      border-color: #3b82f6;
+      background: white;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+    }
+
+    /* Dropdown */
+    select {
+      padding: 12px 14px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: 1px solid #dbeafe;
+      background: #f8fafc;
+      color: #334155;
+      outline: none;
+    }
+
+    /* Search button */
+    button {
+      padding: 12px 22px;
+      font-size: 15px;
+      border-radius: 10px;
+      border: none;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      font-weight: 650;
+      cursor: pointer;
+      box-shadow: 0 4px 10px rgba(37, 99, 235, 0.2);
+      transition: 0.2s;
+    }
+
+    button:hover {
+      background: linear-gradient(135deg, #1d4ed8, #1e40af);
+      transform: translateY(-1px);
+    }
+
+    /* Result summary */
+    .summary {
+      margin: 20px 4px 14px;
+      font-size: 15px;
+      color: #475569;
+    }
+
+    .summary b {
+      color: #1d4ed8;
+      font-size: 18px;
+    }
+
+    /* Voter cards */
+    .card {
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid #3b82f6;
+      border-radius: 14px;
+      padding: 17px;
+      margin: 13px 0;
+      box-shadow: 0 5px 16px rgba(15, 23, 42, 0.055);
+      transition: 0.2s;
+    }
+
+    .card:hover {
+      box-shadow: 0 9px 24px rgba(37, 99, 235, 0.10);
+      transform: translateY(-2px);
+    }
+
+    /* Voter name */
+    .card h3 {
+      margin: 0 0 12px;
+      font-size: 20px;
+      color: #12346b;
+      font-weight: 700;
+    }
+
+    /* Voter information */
+    .m {
+      color: #475569;
+      font-size: 15px;
+      line-height: 1.9;
+      overflow-wrap: anywhere;
+    }
+
+    /* Information tags */
+    .tag {
+      display: inline-block;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #dbeafe;
+      border-radius: 7px;
+      padding: 4px 9px;
+      margin: 0 5px 9px 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    /* Records needing verification */
+    .warn {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      border-left: 4px solid #f59e0b;
+    }
+
+    /* Links */
+    a {
+      color: #2563eb;
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    a:hover {
+      color: #1e40af;
+      text-decoration: underline;
+    }
+
+    /* Mobile responsive design */
+    @media (max-width: 480px) {
+      body { padding: 14px 11px; }
+      h2 { font-size: 21px; }
+      form { padding: 12px; gap: 9px; }
+      input[name=q] { flex-basis: 100%; }
+      select { flex: 1; }
+      button { flex: 1; }
+      .card { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <h2>పోలవరం ఓటర్ల శోధన · Voter Search</h2>
+
+  <form>
+    <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No / Voter ID" autofocus>
+    <select name="ward">
+      <option value="">All wards</option>
+      {% for w in range(1,13) %}
+        <option value="{{w}}" {{ 'selected' if ward == w|string }}>Ward {{w}}</option>
+      {% endfor %}
+    </select>
+    <button>Search</button>
+  </form>
+
+  <p class="summary">
+    {{ title or 'Results' }}: <b>{{ results|length }}</b>
+    {% if results %} · <a href="/export?q={{q|urlencode}}&ward={{ward}}">Export Excel</a>{% endif %}
+  </p>
+
+  {% for v in results %}
+    <div class="card {{ 'warn' if v['flags'] }}">
+      <h3>{{ v['name_telugu'] }}</h3>
+      <div class="m">
+        <span class="tag">{{ v['gender'] }} · {{ v['age'] }}</span>
+        <span class="tag">Ward {{ v['ward'] }}</span>
+        <span class="tag">Serial {{ v['serial'] }}</span><br>
+        {{ 'భర్త' if v['relation_type']=='Husband' else 'తల్లి' if v['relation_type']=='Mother' else 'తండ్రి' }}: {{ v['relative_name'] or '—' }}<br>
+        ఇంటి సంఖ్య: <a href="/house/{{ v['ward'] }}/{{ v['house_number'] }}">{{ v['house_number'] }}</a> &nbsp;|&nbsp; ID: <b>{{ v['epic_number'] }}</b><br>
+        <a href="/page/{{ v['page_number'] }}.png" target="_blank">View original page {{ v['page_number'] }}</a>
+        {% if v['flags'] %}<br>⚠ check: {{ v['flags'] }}{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</body>
+</html>

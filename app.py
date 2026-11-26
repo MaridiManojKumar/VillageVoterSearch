@@ -3,6 +3,7 @@ from flask import Flask, render_template, request, send_file, abort
 from search_engine import search, household
 
 app = Flask(__name__)
+application =app
 PDF = "uploads/voter_list.pdf"
 
 @app.route("/")
@@ -32,5 +33,7 @@ def export():
     buf = io.BytesIO(); wb.save(buf); buf.seek(0)
     return send_file(buf, as_attachment=True, download_name="voters.xlsx")
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=False)
+"""if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=False)"""
+if __name__== '__main__':
+    app.run(debug = True)

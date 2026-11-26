@@ -4,3 +4,4 @@ rapidfuzz
 indic-transliteration
 tqdm
 openpyxl
+gunicorn
