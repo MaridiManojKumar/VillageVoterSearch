@@ -23,8 +23,33 @@
  .m{color:var(--mut);font-size:14px;margin:4px 0 8px;line-height:1.5}
  .card select{width:100%}
  .hint{font-size:12px;color:var(--mut)}
-</style></head><body>
+ .nav{display:flex;justify-content:space-between;align-items:center}
+ .back,.lock{display:inline-block;padding:8px 14px;border-radius:20px;border:1px solid var(--bd);background:var(--card);color:var(--tx);text-decoration:none;font-size:14px}
+</style>
+<style>body{visibility:hidden} html.ok body{visibility:visible}</style>
+<script>
+const TRACKER_PASSWORD = "123456";      // <-- your password (keep the quotes)
+(function(){
+  function open_(){ document.documentElement.classList.add("ok"); }
+  try{ if(sessionStorage.getItem("tk")==="1"){ open_(); return; } }catch(e){}
+  document.addEventListener("DOMContentLoaded", function(){
+    while(true){
+      var p = prompt("Enter password to open Ward Tracker");
+      if(p === null){ location.href = "/"; return; }       // Cancel -> back to search page
+      if(p.trim() === String(TRACKER_PASSWORD).trim()) break;
+      alert("Wrong password. Try again.");
+    }
+    try{ sessionStorage.setItem("tk","1"); }catch(e){}
+    open_();
+  });
+})();
+</script>
+</head><body>
 <div class="top">
+ <div class="nav">
+  <a class="back" href="/">&larr; Back to search</a>
+  <a class="lock" href="#" onclick="try{sessionStorage.removeItem('tk')}catch(e){};location.href='/';return false">&#128274; Lock</a>
+ </div>
  <h2>Ward {{ ward }} · Voter Tracker</h2>
  <div class="grid" id="score">
   <div class="box"><small>Total voters</small><b id="c_total">{{ ward_counts.total }}</b></div>
@@ -43,7 +68,7 @@
  <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No">
  <button>Show</button>
 </form>
-<p class="hint">Showing {{ voters|length }} voters · <a href="/">Back to search</a></p>
+<p class="hint">Showing {{ voters|length }} voters</p>
 
 {% for v in voters %}
 <div class="card" id="v{{ v.serial }}" style="border-left-color:{{ (statuses|selectattr(0,'equalto',v.status)|first)[2] }}">

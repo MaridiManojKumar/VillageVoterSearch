@@ -3,6 +3,7 @@ from flask import Blueprint, render_template, request, jsonify
 from search_engine import conn, search
 
 bp = Blueprint("tracker", __name__)
+
 STATUS_DB = "database/status.db"          # separate file: rebuilding voters.db never erases your marks
 
 # (code, label, colour). Add or rename options here only.
