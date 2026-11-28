@@ -21,3 +21,6 @@ uplods/
 # Editor files
 .vscode/
 .idea/
+
+uploads/*.pdf
+uplods/
