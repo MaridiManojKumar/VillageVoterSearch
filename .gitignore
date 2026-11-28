@@ -1,7 +1,23 @@
+
+# Python environment
 venv/
+.venv/
 __pycache__/
 *.pyc
+
+# Local databases - NEVER PUSH TO GITHUB
+database/*.db
+database/*.sqlite
+database/*.sqlite3
+
+# Uploads and generated files
 uploads/
 uplods/
 *.pdf
+
+# Secrets
 .env
+
+# Editor files
+.vscode/
+.idea/
