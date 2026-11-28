@@ -8,12 +8,14 @@ import openpyxl
 
 from flask import Flask, render_template, request, send_file, abort
 from search_engine import search, household
+from tracker import bp as tracker_bp
 
 BASE_DIR = Path(__file__).resolve().parent
 PDF = BASE_DIR / "uploads" / "voter_list.pdf"
 
 app = Flask(__name__)
 application = app
+app.register_blueprint(tracker_bp)
 
 
 @app.route("/")

@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="te"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ward Tracker</title>
+<style>
+ :root{--bg:#f5f6f8;--card:#fff;--tx:#1b1b1b;--mut:#555;--bd:#c8ccd2}
+ @media(prefers-color-scheme:dark){:root{--bg:#111;--card:#1c1c1e;--tx:#f2f2f2;--mut:#aaa;--bd:#444}}
+ body{font-family:system-ui,"Nirmala UI",sans-serif;max-width:760px;margin:0 auto;padding:12px;background:var(--bg);color:var(--tx)}
+ a{color:#4a90e2} h2{margin:6px 0}
+ .top{position:sticky;top:0;background:var(--bg);padding:6px 0;z-index:5}
+ .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+ .box{background:var(--card);border-radius:10px;padding:8px;border:1px solid var(--bd)}
+ .box small{display:block;color:var(--mut);font-size:11px;line-height:1.2;min-height:26px}
+ .box b{font-size:22px}
+ .bar{height:8px;background:var(--bd);border-radius:6px;margin:8px 0 2px;overflow:hidden}
+ .bar i{display:block;height:100%;background:#1e8e3e;width:0}
+ form{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+ select,input,button{padding:11px;font-size:16px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx)}
+ input{flex:1 1 150px} button{background:#1a5fb4;color:#fff;border:0}
+ .card{background:var(--card);border-radius:10px;padding:12px;margin:10px 0;border:1px solid var(--bd);border-left:6px solid #8a8f98}
+ .card h3{margin:0;font-size:19px;display:flex;justify-content:space-between}
+ .card h3 span{font-size:13px;color:var(--mut);font-weight:400}
+ .m{color:var(--mut);font-size:14px;margin:4px 0 8px;line-height:1.5}
+ .card select{width:100%}
+ .hint{font-size:12px;color:var(--mut)}
+</style></head><body>
+<div class="top">
+ <h2>Ward {{ ward }} · Voter Tracker</h2>
+ <div class="grid" id="score">
+  <div class="box"><small>Total voters</small><b id="c_total">{{ ward_counts.total }}</b></div>
+  {% for code,label,color in statuses %}
+  <div class="box" style="border-top:4px solid {{ color }}"><small>{{ label }}</small><b id="c_{{ code }}">{{ ward_counts[code] }}</b></div>
+  {% endfor %}
+ </div>
+ <div class="bar"><i id="bar"></i></div>
+ <div class="hint"><span id="pct">0</span>% confirmed in this ward · Whole village: <b id="o_confirmed">{{ all_counts.confirmed }}</b> / <span id="o_total">{{ all_counts.total }}</span> confirmed</div>
+</div>
+
+<form>
+ <select name="ward">{% for w in range(1,13) %}<option value="{{w}}" {{'selected' if w==ward}}>Ward {{w}}</option>{% endfor %}</select>
+ <select name="status"><option value="">All statuses</option>
+  {% for code,label,color in statuses %}<option value="{{code}}" {{'selected' if flt==code}}>{{label}}</option>{% endfor %}</select>
+ <input name="q" value="{{ q }}" placeholder="పేరు / Name / House No">
+ <button>Show</button>
+</form>
+<p class="hint">Showing {{ voters|length }} voters · <a href="/">Back to search</a></p>
+
+{% for v in voters %}
+<div class="card" id="v{{ v.serial }}" style="border-left-color:{{ (statuses|selectattr(0,'equalto',v.status)|first)[2] }}">
+ <h3>{{ v.name_telugu }} <span>#{{ v.serial }}</span></h3>
+ <div class="m">{{ v.gender }} · {{ v.age }} &nbsp;|&nbsp; ఇంటి సంఖ్య: {{ v.house_number }}<br>
+  {{ v.relation_type }}: {{ v.relative_name or '—' }} &nbsp;|&nbsp; ID: {{ v.epic_number }}</div>
+ <select onchange="save({{ v.serial }}, this)">
+  {% for code,label,color in statuses %}<option value="{{code}}" data-c="{{color}}" {{'selected' if v.status==code}}>{{label}}</option>{% endfor %}
+ </select>
+</div>
+{% endfor %}
+
+<script>
+const CODES = {{ statuses|map(attribute=0)|list|tojson }};
+function paint(c){
+  CODES.forEach(k => document.getElementById('c_'+k).textContent = c.ward[k]);
+  document.getElementById('c_total').textContent = c.ward.total;
+  const p = c.ward.total ? Math.round(100*c.ward.confirmed/c.ward.total) : 0;
+  document.getElementById('pct').textContent = p;
+  document.getElementById('bar').style.width = p+'%';
+  document.getElementById('o_confirmed').textContent = c.overall.confirmed;
+  document.getElementById('o_total').textContent = c.overall.total;
+}
+async function save(serial, sel){
+  const card = document.getElementById('v'+serial), old = card.style.borderLeftColor;
+  card.style.borderLeftColor = sel.selectedOptions[0].dataset.c;
+  try{
+    const r = await fetch('/api/status',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({serial:serial,status:sel.value})});
+    if(!r.ok) throw 0; paint(await r.json());
+  }catch(e){ card.style.borderLeftColor = old; alert('Not saved. Check connection and try again.'); }
+}
+paint({ward:{{ ward_counts|tojson }}, overall:{{ all_counts|tojson }}});
+</script>
+</body></html>
