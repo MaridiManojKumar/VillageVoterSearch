@@ -1,10 +1,13 @@
 
 import io
 import os
+import threading
+import time
 from pathlib import Path
 
 import pymupdf
 import openpyxl
+import requests
 
 from flask import Flask, render_template, request, send_file, abort
 from search_engine import search, household
@@ -16,6 +19,23 @@ PDF = BASE_DIR / "uploads" / "voter_list.pdf"
 app = Flask(__name__)
 application = app
 app.register_blueprint(tracker_bp)
+
+def keep_alive():
+    url = os.environ.get("RENDER_EXTERNAL_URL")
+    while url:
+        try:
+            requests.get(f"{url}/health", timeout=10)
+        except Exception:
+            pass
+        time.sleep(600)
+
+
+threading.Thread(target=keep_alive, daemon=True).start()
+
+
+@app.route("/health")
+def health():
+    return "ok", 200
 
 
 @app.route("/")

@@ -5,3 +5,4 @@ indic-transliteration
 tqdm
 openpyxl
 gunicorn
+requests
