@@ -1,10 +1,12 @@
 
+import os
 import sqlite3
 import time
-from pathlib import Path
 
+from pathlib import Path
 from flask import Blueprint, render_template, request, jsonify
-from search_engine import conn, search
+
+from search_engine import conn
 
 bp = Blueprint("tracker", __name__)
 
@@ -13,14 +15,18 @@ bp = Blueprint("tracker", __name__)
 # --------------------------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_DIR = BASE_DIR / "database"
-STATUS_DB = DATABASE_DIR / "status.db"
 
-DATABASE_DIR.mkdir(parents=True, exist_ok=True)
+LOCAL_STATUS_DB = BASE_DIR / "database" / "status.db"
+
+STATUS_DB = Path(
+    os.environ.get("STATUS_DB_PATH", str(LOCAL_STATUS_DB))
+).expanduser()
+
+STATUS_DB.parent.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
-# VOTER STATUSES
+# STATUSES
 # --------------------------------------------------
 
 STATUSES = [
@@ -37,7 +43,8 @@ CODES = [s[0] for s in STATUSES]
 # CREATE STATUS TABLE
 # --------------------------------------------------
 
-with sqlite3.connect(str(STATUS_DB)) as c:
+with sqlite3.connect(str(STATUS_DB), timeout=30) as c:
+
     c.execute("""
         CREATE TABLE IF NOT EXISTS voter_status (
             serial INTEGER PRIMARY KEY,
@@ -52,25 +59,39 @@ with sqlite3.connect(str(STATUS_DB)) as c:
 # --------------------------------------------------
 
 def _db():
+
     c = conn()
-    c.execute("ATTACH DATABASE ? AS s", [str(STATUS_DB)])
-    return c
+
+    try:
+        c.execute(
+            "ATTACH DATABASE ? AS s",
+            (str(STATUS_DB),)
+        )
+        return c
+
+    except Exception:
+        c.close()
+        raise
 
 
 # --------------------------------------------------
-# STATUS COUNTS
+# COUNTS
 # --------------------------------------------------
 
 def counts(ward=None):
 
-    w, args = (
-        (" WHERE v.ward=?", [ward])
-        if ward is not None else ("", [])
-    )
+    if ward is not None:
+        ward = int(ward)
+        where = "WHERE v.ward=?"
+        args = [ward]
+    else:
+        where = ""
+        args = []
 
     c = _db()
 
     try:
+
         rows = c.execute(
             """
             SELECT
@@ -80,17 +101,21 @@ def counts(ward=None):
             LEFT JOIN s.voter_status s
                 ON s.serial = v.serial
             """
-            + w +
-            " GROUP BY st",
+            + where
+            + " GROUP BY st",
             args
         ).fetchall()
 
         out = {k: 0 for k in CODES}
 
         for r in rows:
-            out[r["st"]] = r["n"]
 
-        out["total"] = sum(out[k] for k in CODES)
+            if r["st"] in out:
+                out[r["st"]] = r["n"]
+
+        out["total"] = sum(
+            out[k] for k in CODES
+        )
 
         return out
 
@@ -107,7 +132,7 @@ def tracker():
 
     try:
         ward = int(request.args.get("ward", 1))
-    except ValueError:
+    except (ValueError, TypeError):
         ward = 1
 
     q = request.args.get("q", "")
@@ -116,8 +141,15 @@ def tracker():
     c = _db()
 
     try:
+
         if q:
+            # Use the shared voter database connection
+            # through the search function.
+            c.close()
+            from search_engine import search
             rows = search(q, ward, limit=1000)
+            c = _db()
+
         else:
             rows = c.execute(
                 """
@@ -144,7 +176,7 @@ def tracker():
     finally:
         c.close()
 
-    if flt:
+    if flt in CODES:
         voters = [
             v for v in voters
             if v["status"] == flt
@@ -157,13 +189,14 @@ def tracker():
         q=q,
         flt=flt,
         statuses=STATUSES,
+        status_colors={s[0]: s[2] for s in STATUSES},
         ward_counts=counts(ward),
         all_counts=counts()
     )
 
 
 # --------------------------------------------------
-# UPDATE VOTER STATUS
+# UPDATE STATUS
 # --------------------------------------------------
 
 @bp.route("/api/status", methods=["POST"])
@@ -174,6 +207,7 @@ def set_status():
     try:
         serial = int(d["serial"])
         status = d["status"]
+
     except (KeyError, TypeError, ValueError):
         return jsonify(error="Invalid request"), 400
 
@@ -183,6 +217,7 @@ def set_status():
     c = _db()
 
     try:
+
         v = c.execute(
             "SELECT ward FROM voters WHERE serial=?",
             [serial]

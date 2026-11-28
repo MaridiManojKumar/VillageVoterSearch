@@ -361,7 +361,7 @@ const TRACKER_PASSWORD = "123456";
 
 <div class="card"
      id="v{{ v.serial }}"
-     style="border-left-color:{{ (statuses|selectattr(0,'equalto',v.status)|first)[2] }}">
+     style="boarder-left-color:{{status_colors.get(v.status,'#8a8f98')}}">
 
     <h3>
         {{ v.name_telugu }}
